@@ -59,7 +59,7 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 5. 말미에 투자 판단은 본인 책임이라는 간결한 면책 문구 포함
 """
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
