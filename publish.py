@@ -63,6 +63,7 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
     last_err = None
     for attempt in range(1, 6):
         try:
+            print(f"Calling Gemini (attempt {attempt}/5)...", flush=True)
             response = client.models.generate_content(
                 model="gemini-3.8-flash",
                 contents=prompt,
@@ -74,8 +75,8 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
             break
         except errors.ServerError as e:
             last_err = e
-            wait_sec = attempt * 6
-            print(f"503 busy (attempt {attempt}/5), wait {wait_sec}s...", flush=True)
+            wait_sec = attempt * 3
+            print(f"503 busy (attempt {attempt}/5), retrying in {wait_sec}s...", flush=True)
             time.sleep(wait_sec)
     if response is None:
         raise last_err
