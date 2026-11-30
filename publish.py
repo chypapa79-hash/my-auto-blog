@@ -1,11 +1,12 @@
 import json
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 
 
 def get_env(name: str) -> str:
@@ -58,14 +59,27 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 4. 오늘 장 대응 전략 및 핵심 체크리스트
 5. 말미에 투자 판단은 본인 책임이라는 간결한 면책 문구 포함
 """
-    response = client.models.generate_content(
-        model="gemini-3.8-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.7,
-        ),
-    )
+    response = None
+    last_err = None
+    for attempt in range(1, 5):
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.8-flash",
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.7,
+                ),
+            )
+            break
+        except errors.ServerError as e:
+            last_err = e
+            wait_sec = attempt * 5
+            print(f"503/Server busy (attempt {attempt}/4), retrying in {wait_sec}s...", flush=True)
+            time.sleep(wait_sec)
+    if response is None:
+        raise last_err
+
     raw = (response.text or "").strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
@@ -75,74 +89,4 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 
 
 def publish_to_blogger(access_token: str, blog_id: str, title: str, html_body: str, labels: list[str]) -> str:
-    url = f"[https://www.googleapis.com/blogger/v3/blogs/](https://www.googleapis.com/blogger/v3/blogs/){blog_id}/posts/"
-    body = {
-        "kind": "blogger#post",
-        "blog": {"id": blog_id},
-        "title": title,
-        "content": html_body,
-        "labels": labels,
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {access_token}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        result = json.loads(resp.read().decode("utf-8"))
-    return result.get("url", "")
-
-
-def main():
-    print("1. main() started", flush=True)
-    kst = timezone(timedelta(hours=9))
-    now_kst = datetime.now(kst)
-    date_str = now_kst.strftime("%Y-%m-%d")
-
-    gemini_key = get_env("GEMINI_API_KEY")
-    blog_id = get_env("BLOGGER_BLOG_ID")
-    client_id = get_env("BLOGGER_CLIENT_ID")
-    client_secret = get_env("BLOGGER_CLIENT_SECRET")
-    refresh_token = get_env("BLOGGER_REFRESH_TOKEN")
-    print("2. Secrets loaded", flush=True)
-
-    post_data = generate_stock_post(gemini_key, date_str)
-    print(f"3. Gemini generated title: {post_data.get('title')}", flush=True)
-
-    title = post_data["title"]
-    labels = post_data.get("labels") or ["스톡파인더", "증시브리핑"]
-    image_prompt = post_data.get(
-        "image_prompt",
-        "modern financial market analysis chart, clean editorial style, no text",
-    )
-    encoded_prompt = urllib.parse.quote(image_prompt)
-    image_url = f"[https://image.pollinations.ai/prompt/](https://image.pollinations.ai/prompt/){encoded_prompt}?width=1200&height=630&nologo=true"
-
-    hero_html = (
-        f'<div style="margin-bottom:20px;text-align:center;">'
-        f'<img src="{image_url}" alt="{title}" style="max-width:100%;height:auto;border-radius:8px;" />'
-        f'</div>\n'
-    )
-    full_html = hero_html + post_data["html_content"]
-
-    access_token = refresh_access_token(client_id, client_secret, refresh_token)
-    print("4. Blogger access_token refreshed", flush=True)
-
-    post_url = publish_to_blogger(access_token, blog_id, title, full_html, labels)
-    print(f"5. Published successfully: {title} -> {post_url}", flush=True)
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except urllib.error.HTTPError as e:
-        err_body = e.read().decode("utf-8", errors="replace")
-        print(f"HTTP ERROR {e.code}: {err_body}", flush=True)
-        raise
-    except Exception as e:
-        print(f"ERROR: {type(e).__name__}: {e}", flush=True)
-        raise
+    url = f"[https://www.googleapis.com/blogger/v3/blogs/](https://www.googleapis.com/blogger/v3/blogs/){blog_id}/posts
