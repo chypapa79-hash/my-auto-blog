@@ -30,7 +30,7 @@ def refresh_access_token(client_id: str, client_secret: str, refresh_token: str)
         headers={"Content-Type": "application/x-www-form-urlencoded"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=10) as resp:
         payload = json.loads(resp.read().decode("utf-8"))
     token = payload.get("access_token")
     if not token:
@@ -59,7 +59,7 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 4. 오늘 장 대응 전략 및 핵심 체크리스트
 5. 말미에 투자 판단은 본인 책임이라는 간결한 면책 문구 포함
 """
-  models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     response = None
     last_err = None
 
@@ -82,7 +82,7 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 
     if response is None:
         raise last_err
-        
+
     raw = (response.text or "").strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
@@ -109,7 +109,7 @@ def publish_to_blogger(access_token: str, blog_id: str, title: str, html_body: s
         },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=30) as resp:
+    with urllib.request.urlopen(req, timeout=10) as resp:
         result = json.loads(resp.read().decode("utf-8"))
     return result.get("url", "")
 
