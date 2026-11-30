@@ -59,15 +59,14 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 4. 오늘 장 대응 전략 및 핵심 체크리스트
 5. 말미에 투자 판단은 본인 책임이라는 간결한 면책 문구 포함
 """
-    models_to_try = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-    response = None
+  response = None
     last_err = None
 
-    for model_name in models_to_try:
+    for attempt in range(1, 5):
         try:
-            print(f"Calling {model_name}...", flush=True)
+            print(f"Calling gemini-3.8-flash (attempt {attempt}/4)...", flush=True)
             response = client.models.generate_content(
-                model=model_name,
+                model="gemini-3.8-flash",
                 contents=prompt,
                 config=types.GenerateContentConfig(
                     response_mime_type="application/json",
@@ -77,12 +76,13 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
             break
         except errors.ServerError as e:
             last_err = e
-            print(f"{model_name} 503 busy, switching model...", flush=True)
-            time.sleep(2)
+            wait_sec = attempt * 4
+            print(f"503 busy (attempt {attempt}/4), retrying in {wait_sec}s...", flush=True)
+            time.sleep(wait_sec)
 
     if response is None:
         raise last_err
-
+        
     raw = (response.text or "").strip()
     if raw.startswith("```"):
         raw = raw.strip("`")
