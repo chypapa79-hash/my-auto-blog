@@ -107,4 +107,56 @@ def publish_to_blogger(access_token: str, blog_id: str, title: str, html_body: s
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
-        result = json.loads(
+        result = json.loads(resp.read().decode("utf-8"))
+    return result.get("url", "")
+
+
+def main():
+    print("1. main() started", flush=True)
+    kst = timezone(timedelta(hours=9))
+    now_kst = datetime.now(kst)
+    date_str = now_kst.strftime("%Y-%m-%d")
+
+    gemini_key = get_env("GEMINI_API_KEY")
+    blog_id = get_env("BLOGGER_BLOG_ID")
+    client_id = get_env("BLOGGER_CLIENT_ID")
+    client_secret = get_env("BLOGGER_CLIENT_SECRET")
+    refresh_token = get_env("BLOGGER_REFRESH_TOKEN")
+    print("2. Secrets loaded", flush=True)
+
+    post_data = generate_stock_post(gemini_key, date_str)
+    print(f"3. Gemini generated title: {post_data.get('title')}", flush=True)
+
+    title = post_data["title"]
+    labels = post_data.get("labels") or ["스톡파인더", "증시브리핑"]
+    image_prompt = post_data.get(
+        "image_prompt",
+        "modern financial market analysis chart, clean editorial style, no text",
+    )
+    encoded_prompt = urllib.parse.quote(image_prompt)
+    image_url = f"[https://image.pollinations.ai/prompt/](https://image.pollinations.ai/prompt/){encoded_prompt}?width=1200&height=630&nologo=true"
+
+    hero_html = (
+        f'<div style="margin-bottom:20px;text-align:center;">'
+        f'<img src="{image_url}" alt="{title}" style="max-width:100%;height:auto;border-radius:8px;" />'
+        f'</div>\n'
+    )
+    full_html = hero_html + post_data["html_content"]
+
+    access_token = refresh_access_token(client_id, client_secret, refresh_token)
+    print("4. Blogger access_token refreshed", flush=True)
+
+    post_url = publish_to_blogger(access_token, blog_id, title, full_html, labels)
+    print(f"5. Published successfully: {title} -> {post_url}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except urllib.error.HTTPError as e:
+        err_body = e.read().decode("utf-8", errors="replace")
+        print(f"HTTP ERROR {e.code}: {err_body}", flush=True)
+        raise
+    except Exception as e:
+        print(f"ERROR: {type(e).__name__}: {e}", flush=True)
+        raise
