@@ -9,7 +9,7 @@ from google.genai import types
 
 
 def get_env(name: str) -> str:
-    val = os.environ.get(name, "").strip()
+    val = "".join(os.environ.get(name, "").split())
     if not val:
         raise RuntimeError(f"Missing required environment variable: {name}")
     return val
