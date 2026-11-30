@@ -153,9 +153,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except urllib.error.HTTPError as e:
+   except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8", errors="replace")
-        print(f"HTTP ERROR {e.code}: {err_body}", flush=True)
+        print(f"HTTP ERROR {e.code} at {e.geturl()}: {err_body}", flush=True)
         raise
     except Exception as e:
         print(f"ERROR: {type(e).__name__}: {e}", flush=True)
