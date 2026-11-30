@@ -59,7 +59,7 @@ def generate_stock_post(gemini_key: str, date_str: str) -> dict:
 4. 오늘 장 대응 전략 및 핵심 체크리스트
 5. 말미에 투자 판단은 본인 책임이라는 간결한 면책 문구 포함
 """
-  response = None
+    response = None
     last_err = None
 
     for attempt in range(1, 5):
